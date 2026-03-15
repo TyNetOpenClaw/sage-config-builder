@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sage Config Builder</title>
+<style>
+  :root {
+    --bg: #1e1e1e;
+    --surface: #252526;
+    --surface2: #2d2d2d;
+    --border: #3e3e3e;
+    --text: #d4d4d4;
+    --text-dim: #858585;
+    --accent: #4fc1ff;
+    --accent-dim: #2a6a8a;
+    --green: #4ec9b0;
+    --orange: #ce9178;
+    --purple: #c586c0;
+    --yellow: #dcdcaa;
+    --red: #f48771;
+    --modified: #e2c08d;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.5;
+    min-height: 100vh;
+  }
+  .app { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 1.6rem; font-weight: 600; margin-bottom: 4px; color: var(--accent); }
+  .subtitle { color: var(--text-dim); font-size: 0.9rem; margin-bottom: 20px; }
+
+  /* Preset bar */
+  .preset-bar {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px 18px; margin-bottom: 20px; display: flex; gap: 12px;
+    align-items: center; flex-wrap: wrap;
+  }
+  .preset-bar label { font-weight: 600; font-size: 0.85rem; color: var(--text-dim); }
+  .preset-bar select {
+    background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 4px; padding: 6px 10px; font-size: 0.85rem; cursor: pointer;
+  }
+
+  /* Layout */
+  .layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+  /* Sections */
+  .sections { display: flex; flex-direction: column; gap: 12px; }
+  .section {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    overflow: hidden;
+  }
+  .section-header {
+    padding: 12px 16px; cursor: pointer; display: flex; align-items: center;
+    justify-content: space-between; user-select: none; font-weight: 600; font-size: 0.9rem;
+  }
+  .section-header:hover { background: var(--surface2); }
+  .section-header .arrow { transition: transform 0.2s; font-size: 0.7rem; color: var(--text-dim); }
+  .section-header.open .arrow { transform: rotate(90deg); }
+  .section-header .modified-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--modified);
+    margin-left: 8px; display: none;
+  }
+  .section-header .modified-dot.visible { display: inline-block; }
+  .section-body { padding: 0 16px 16px; display: none; }
+  .section-body.open { display: block; }
+
+  /* Form controls */
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 0.8rem; color: var(--text-dim); margin-bottom: 3px; }
+  .field-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .field-row .field { flex: 1; min-width: 120px; }
+  input[type="text"], input[type="number"], select {
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 4px; padding: 6px 8px; font-size: 0.85rem; font-family: inherit;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  input[type="checkbox"] { accent-color: var(--accent); }
+  .checkbox-field { display: flex; align-items: center; gap: 6px; }
+  .checkbox-field label { margin-bottom: 0; cursor: pointer; }
+
+  /* Tags / lists */
+  .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .tag {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 4px;
+    padding: 3px 8px; font-size: 0.8rem; display: flex; align-items: center; gap: 4px;
+  }
+  .tag .remove { cursor: pointer; color: var(--red); font-weight: bold; font-size: 0.9rem; }
+  .tag .remove:hover { color: #ff5555; }
+
+  /* Mod table */
+  .mod-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .mod-table th { text-align: left; font-size: 0.75rem; color: var(--text-dim); padding: 4px 6px; }
+  .mod-table td { padding: 4px 6px; }
+  .mod-table input { width: 80px; }
+  .mod-table .preset-select { width: 180px; }
+  .add-row-btn {
+    background: none; border: 1px dashed var(--border); color: var(--text-dim);
+    padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8rem;
+    margin-top: 6px;
+  }
+  .add-row-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Ion kind toggles */
+  .ion-toggles { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ion-toggle {
+    width: 32px; height: 32px; border-radius: 4px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text-dim); cursor: pointer; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; font-size: 0.85rem;
+  }
+  .ion-toggle.active { background: var(--accent-dim); border-color: var(--accent); color: var(--text); }
+
+  /* Tolerance type toggle */
+  .tol-type-toggle { display: flex; gap: 0; margin-bottom: 6px; }
+  .tol-type-btn {
+    padding: 4px 12px; font-size: 0.8rem; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text-dim); cursor: pointer;
+  }
+  .tol-type-btn:first-child { border-radius: 4px 0 0 4px; }
+  .tol-type-btn:last-child { border-radius: 0 4px 4px 0; }
+  .tol-type-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--text); }
+
+  /* JSON preview */
+  .json-panel {
+    position: sticky; top: 20px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    display: flex; flex-direction: column; max-height: calc(100vh - 100px);
+  }
+  .json-header {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .json-header span { font-weight: 600; font-size: 0.9rem; }
+  .json-actions { display: flex; gap: 8px; }
+  .json-btn {
+    padding: 5px 12px; border-radius: 4px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text); cursor: pointer; font-size: 0.8rem;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .json-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .json-btn.copied { border-color: var(--green); color: var(--green); }
+  .json-body {
+    padding: 12px 16px; overflow: auto; flex: 1;
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace; font-size: 0.78rem;
+    line-height: 1.6; white-space: pre-wrap; word-break: break-all;
+  }
+  .json-body .key { color: var(--accent); }
+  .json-body .string { color: var(--orange); }
+  .json-body .number { color: var(--purple); }
+  .json-body .bool { color: var(--yellow); }
+  .json-body .null { color: var(--text-dim); }
+
+  /* Quant toggles */
+  .quant-type-toggle { display: flex; gap: 0; margin-bottom: 10px; }
+  .quant-type-btn {
+    padding: 6px 16px; font-size: 0.85rem; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text-dim); cursor: pointer;
+  }
+  .quant-type-btn:first-child { border-radius: 4px 0 0 4px; }
+  .quant-type-btn:last-child { border-radius: 0 4px 4px 0; }
+  .quant-type-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--text); }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🌌 Sage Config Builder</h1>
+  <p class="subtitle">Generate JSON configuration files for <a href="https://sage-docs.vercel.app/docs" style="color:var(--accent)">Sage</a> proteomics search engine</p>
+
+  <div class="preset-bar">
+    <label>Presets:</label>
+    <select id="presetSelect" onchange="applyPreset(this.value)">
+      <option value="closed">Closed Search (Default)</option>
+      <option value="open">Open Search</option>
+      <option value="dia">DIA / WWA</option>
+      <option value="tmt">TMT Quantification</option>
+    </select>
+  </div>
+
+  <div class="layout">
+    <div class="sections">
+
+      <!-- DATABASE -->
+      <div class="section" data-section="database">
+        <div class="section-header open" onclick="toggleSection(this)">
+          <span>🧬 Database & Enzyme <span class="modified-dot" id="dot-database"></span></span>
+          <span class="arrow">▶</span>
+        </div>
+        <div class="section-body open">
+          <div class="field">
+            <label>FASTA file path</label>
+            <input type="text" id="fasta" placeholder="path/to/database.fasta" oninput="update()">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Bucket size</label>
+              <select id="bucket_size" onchange="update()">
+                <option value="8192">8192 (high-res MS/MS)</option>
+                <option value="16384" selected>16384 (default)</option>
+                <option value="32768">32768</option>
+                <option value="65536">65536 (low-res / ion trap)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Fragment min m/z</label><input type="number" id="fragment_min_mz" value="150" step="1" oninput="update()"></div>
+            <div class="field"><label>Fragment max m/z</label><input type="number" id="fragment_max_mz" value="1500" step="1" oninput="update()"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Peptide min mass</label><input type="number" id="peptide_min_mass" value="500" step="0.1" oninput="update()"></div>
+            <div class="field"><label>Peptide max mass</label><input type="number" id="peptide_max_mass" value="5000" step="0.1" oninput="update()"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Cleave at</label><input type="text" id="cleave_at" value="KR" oninput="update()"></div>
+            <div class="field"><label>Restrict</label><input type="text" id="restrict" value="P" oninput="update()"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Missed cleavages</label><input type="number" id="missed_cleavages" value="1" min="0" max="10" oninput="update()"></div>
+            <div class="field"><label>Min peptide length</label><input type="number" id="min_len" value="5" min="1" oninput="update()"></div>
+            <div class="field"><label>Max peptide length</label><input type="number" id="max_len" value="50" min="1" oninput="update()"></div>
+          </div>
+          <div class="field-row">
+            <div class="field checkbox-field"><input type="checkbox" id="c_terminal" checked onchange="update()"><label for="c_terminal">C-terminal cleavage</label></div>
+            <div class="field checkbox-field"><input type="checkbox" id="semi_enzymatic" onchange="update()"><label for="semi_enzymatic">Semi-enzymatic</label></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Min ion index</label><input type="number" id="min_ion_index" value="2" min="1" oninput="update()"></div>
+            <div class="field"><label>Max variable mods</label><input type="number" id="max_variable_mods" value="2" min="0" max="10" oninput="update()"></div>
+          </div>
+          <div class="field">
+            <label>Fragment ion types</label>
+            <div class="ion-toggles" id="ionToggles">
+              <button class="ion-toggle" data-ion="a" onclick="toggleIon(this)">a</button>
+              <button class="ion-toggle active" data-ion="b" onclick="toggleIon(this)">b</button>
+              <button class="ion-toggle" data-ion="c" onclick="toggleIon(this)">c</button>
+              <button class="ion-toggle" data-ion="x" onclick="toggleIon(this)">x</button>
+              <button class="ion-toggle active" data-ion="y" onclick="toggleIon(this)">y</button>
+              <button class="ion-toggle" data-ion="z" onclick="toggleIon(this)">z</button>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Decoy tag</label><input type="text" id="decoy_tag" value="rev_" oninput="update()"></div>
+            <div class="field checkbox-field" style="margin-top:18px"><input type="checkbox" id="generate_decoys" checked onchange="update()"><label for="generate_decoys">Generate decoys</label></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODIFICATIONS -->
+      <div class="section" data-section="modifications">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span>⚗️ Modifications <span class="modified-dot" id="dot-modifications"></span></span>
+          <span class="arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <label style="font-size:0.85rem;font-weight:600;color:var(--text-dim)">Static modifications</label>
+          <table class="mod-table" id="staticModsTable">
+            <tr><th>Residue</th><th>Mass (Da)</th><th>Preset</th><th></th></tr>
+          </table>
+          <button class="add-row-btn" onclick="addStaticMod()">+ Add static mod</button>
+
+          <label style="font-size:0.85rem;font-weight:600;color:var(--text-dim);margin-top:16px;display:block">Variable modifications</label>
+          <table class="mod-table" id="varModsTable">
+            <tr><th>Residue</th><th>Mass (Da)</th><th>Preset</th><th></th></tr>
+          </table>
+          <button class="add-row-btn" onclick="addVarMod()">+ Add variable mod</button>
+        </div>
+      </div>
+
+      <!-- TOLERANCES -->
+      <div class="section" data-section="tolerances">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span>🎯 Search Tolerances <span class="modified-dot" id="dot-tolerances"></span></span>
+          <span class="arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <div class="field">
+            <label>Precursor tolerance</label>
+            <div class="tol-type-toggle">
+              <button class="tol-type-btn active" data-type="ppm" onclick="setTolType('precursor',this)">ppm</button>
+              <button class="tol-type-btn" data-type="da" onclick="setTolType('precursor',this)">Da</button>
+            </div>
+            <div class="field-row">
+              <div class="field"><label>Left</label><input type="number" id="precursor_left" value="-20" step="0.1" oninput="update()"></div>
+              <div class="field"><label>Right</label><input type="number" id="precursor_right" value="20" step="0.1" oninput="update()"></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>Fragment tolerance</label>
+            <div class="tol-type-toggle">
+              <button class="tol-type-btn active" data-type="ppm" onclick="setTolType('fragment',this)">ppm</button>
+              <button class="tol-type-btn" data-type="da" onclick="setTolType('fragment',this)">Da</button>
+            </div>
+            <div class="field-row">
+              <div class="field"><label>Left</label><input type="number" id="fragment_left" value="-10" step="0.01" oninput="update()"></div>
+              <div class="field"><label>Right</label><input type="number" id="fragment_right" value="10" step="0.01" oninput="update()"></div>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Charge range min</label><input type="number" id="charge_min" value="2" min="1" oninput="update()"></div>
+            <div class="field"><label>Charge range max</label><input type="number" id="charge_max" value="4" min="1" oninput="update()"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Isotope errors left</label><input type="number" id="iso_left" value="-1" oninput="update()"></div>
+            <div class="field"><label>Isotope errors right</label><input type="number" id="iso_right" value="3" oninput="update()"></div>
+          </div>
+          <div class="field checkbox-field"><input type="checkbox" id="wide_window" onchange="update()"><label for="wide_window">Wide-window mode (DIA/WWA/PRM)</label></div>
+        </div>
+      </div>
+
+      <!-- SPECTRUM -->
+      <div class="section" data-section="spectrum">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span>📊 Spectrum Processing <span class="modified-dot" id="dot-spectrum"></span></span>
+          <span class="arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <div class="field-row">
+            <div class="field checkbox-field"><input type="checkbox" id="deisotope" onchange="update()"><label for="deisotope">Deisotope</label></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Min peaks</label><input type="number" id="min_peaks" value="0" min="0" oninput="update()"></div>
+            <div class="field"><label>Max peaks</label><input type="number" id="max_peaks" value="" min="0" placeholder="no limit" oninput="update()"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Max fragment charge</label><input type="number" id="max_fragment_charge" value="1" min="1" max="5" oninput="update()"></div>
+            <div class="field"><label>Min matched peaks</label><input type="number" id="min_matched_peaks" value="4" min="1" oninput="update()"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>PSMs per spectrum</label><input type="number" id="report_psms" value="1" min="1" max="10" oninput="update()"></div>
+          </div>
+          <div class="field-row">
+            <div class="field checkbox-field"><input type="checkbox" id="chimera" onchange="update()"><label for="chimera">Chimeric search</label></div>
+            <div class="field checkbox-field"><input type="checkbox" id="predict_rt" checked onchange="update()"><label for="predict_rt">Predict RT</label></div>
+          </div>
+          <div class="field">
+            <label>Score type</label>
+            <select id="score_type" onchange="update()">
+              <option value="SageHyperScore" selected>SageHyperScore</option>
+              <option value="OpenMS">OpenMS</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- QUANTIFICATION -->
+      <div class="section" data-section="quant">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span>📈 Quantification <span class="modified-dot" id="dot-quant"></span></span>
+          <span class="arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <div class="quant-type-toggle">
+            <button class="quant-type-btn active" data-type="none" onclick="setQuantType('none',this)">None</button>
+            <button class="quant-type-btn" data-type="lfq" onclick="setQuantType('lfq',this)">LFQ</button>
+            <button class="quant-type-btn" data-type="tmt" onclick="setQuantType('tmt',this)">TMT</button>
+          </div>
+
+          <div id="lfqFields" class="hidden">
+            <div class="field">
+              <label>Peak scoring</label>
+              <select id="lfq_peak_scoring" onchange="update()">
+                <option value="Hybrid" selected>Hybrid</option>
+                <option value="RetentionTime">RetentionTime</option>
+                <option value="SpectralAngle">SpectralAngle</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <div class="field"><label>Integration</label>
+                <select id="lfq_integration" onchange="update()"><option value="Sum" selected>Sum</option><option value="Max">Max</option></select>
+              </div>
+              <div class="field"><label>Spectral angle</label><input type="number" id="lfq_spectral_angle" value="0.6" step="0.05" min="0" max="1" oninput="update()"></div>
+              <div class="field"><label>ppm tolerance</label><input type="number" id="lfq_ppm_tolerance" value="5" step="0.5" oninput="update()"></div>
+            </div>
+          </div>
+
+          <div id="tmtFields" class="hidden">
+            <div class="field">
+              <label>TMT reporter type</label>
+              <select id="tmt_type" onchange="update()">
+                <option value="Tmt16">TMT 16-plex</option>
+                <option value="Tmt18">TMT 18-plex</option>
+                <option value="Tmt6">TMT 6-plex</option>
+                <option value="Tmt10">TMT 10-plex</option>
+                <option value="Tmt11">TMT 11-plex</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <div class="field"><label>MS level for TMT</label>
+                <select id="tmt_level" onchange="update()"><option value="2">MS2</option><option value="3">MS3</option></select>
+              </div>
+              <div class="field checkbox-field"><input type="checkbox" id="tmt_sn" onchange="update()"><label for="tmt_sn">S/N calculation</label></div>
+              <div class="field checkbox-field"><input type="checkbox" id="tmt_purity" checked onchange="update()"><label for="tmt_purity">Purity correction</label></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- INPUT FILES -->
+      <div class="section" data-section="files">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span>📁 Input Files & Output <span class="modified-dot" id="dot-files"></span></span>
+          <span class="arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <div class="field">
+            <label>Paste mzML file paths (one per line, space-separated, or multiple lines)</label>
+            <textarea id="mzmlPasteArea" rows="3"
+              placeholder="/data/sample1.mzML /data/sample2.mzML&#10;/data/sample3.mzML.gz"
+              style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:6px 8px;font-size:0.82rem;font-family:inherit;resize:vertical;"
+              onpaste="handleMzmlPaste(event)"></textarea>
+          </div>
+          <div id="mzmlTableWrap" style="display:none;margin-top:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+              <span style="font-size:0.8rem;color:var(--text-dim)" id="mzmlCount"></span>
+              <button class="add-row-btn" style="margin-top:0;border-style:solid" onclick="clearAllMzml()">Clear all</button>
+            </div>
+            <div style="max-height:300px;overflow-y:auto;border:1px solid var(--border);border-radius:4px;">
+              <table style="width:100%;border-collapse:collapse;" id="mzmlTable">
+                <thead>
+                  <tr style="background:var(--surface2);position:sticky;top:0;">
+                    <th style="padding:5px 8px;text-align:center;font-size:0.75rem;color:var(--text-dim);width:32px;">
+                      <input type="checkbox" id="mzmlSelectAll" title="Select all" onchange="toggleAllMzml(this.checked)" style="accent-color:var(--accent)">
+                    </th>
+                    <th style="padding:5px 8px;text-align:left;font-size:0.75rem;color:var(--text-dim);">File Path</th>
+                    <th style="padding:5px 8px;width:28px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="mzmlTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label>Output directory (optional)</label>
+            <input type="text" id="output_directory" placeholder="path/to/output or s3://bucket/prefix" oninput="update()">
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- JSON PREVIEW -->
+    <div class="json-panel">
+      <div class="json-header">
+        <span>config.json</span>
+        <div class="json-actions">
+          <button class="json-btn" id="copyBtn" onclick="copyJson()">📋 Copy</button>
+          <button class="json-btn" onclick="downloadJson()">⬇ Download</button>
+        </div>
+      </div>
+      <div class="json-body" id="jsonOutput"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Mod presets
+const STATIC_PRESETS = {
+  '': 'Custom',
+  '57.0215': 'Carbamidomethyl (C)',
+  '304.207': 'TMTpro N-term (n)',
+  '229.1629': 'TMT6plex N-term (n)',
+};
+const VAR_PRESETS = {
+  '': 'Custom',
+  '15.9949': 'Oxidation (M)',
+  '79.9663': 'Phospho (S/T/Y)',
+  '42.0106': 'Acetyl (n-term)',
+  '-17.0265': 'Gln→pyro-Glu (Q)',
+  '-18.0106': 'Glu→pyro-Glu (E)',
+  '125.0477': 'TMT6plex (K)',
+  '304.207': 'TMTpro (K)',
+  '229.1629': 'TMT6plex (K)',
+};
+
+// State
+let state = {
+  precursorTolType: 'ppm',
+  fragmentTolType: 'ppm',
+  quantType: 'none',
+  staticMods: [],
+  varMods: [],
+  mzmlPaths: [],
+  modCounter: 0,
+};
+
+function val(id) { return document.getElementById(id).value; }
+function checked(id) { return document.getElementById(id).checked; }
+function numVal(id, fallback=undefined) {
+  const v = document.getElementById(id).value;
+  if (v === '' || v === undefined) return fallback;
+  return Number(v);
+}
+
+function toggleSection(header) {
+  header.classList.toggle('open');
+  header.nextElementSibling.classList.toggle('open');
+}
+
+function toggleIon(btn) {
+  btn.classList.toggle('active');
+  update();
+}
+
+function setTolType(target, btn) {
+  const group = btn.parentElement;
+  group.querySelectorAll('.tol-type-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (target === 'precursor') state.precursorTolType = btn.dataset.type;
+  else state.fragmentTolType = btn.dataset.type;
+  update();
+}
+
+function setQuantType(type, btn) {
+  state.quantType = type;
+  btn.parentElement.querySelectorAll('.quant-type-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('lfqFields').classList.toggle('hidden', type !== 'lfq');
+  document.getElementById('tmtFields').classList.toggle('hidden', type !== 'tmt');
+  update();
+}
+
+// Mods
+function buildPresetOptions(presets, selectedVal) {
+  return Object.entries(presets).map(([v, label]) =>
+    `<option value="${v}" ${v === String(selectedVal) ? 'selected' : ''}>${label}</option>`
+  ).join('');
+}
+
+function addStaticMod(residue='', mass='') {
+  const id = ++state.modCounter;
+  state.staticMods.push({ id, residue, mass });
+  renderStaticMods();
+  update();
+}
+
+function removeStaticMod(id) {
+  state.staticMods = state.staticMods.filter(m => m.id !== id);
+  renderStaticMods();
+  update();
+}
+
+function renderStaticMods() {
+  const table = document.getElementById('staticModsTable');
+  const header = '<tr><th>Residue</th><th>Mass (Da)</th><th>Preset</th><th></th></tr>';
+  table.innerHTML = header + state.staticMods.map(m => `<tr>
+    <td><input type="text" value="${m.residue}" placeholder="C" maxlength="5" style="width:60px" onchange="updateStaticMod(${m.id},'residue',this.value)"></td>
+    <td><input type="number" value="${m.mass}" placeholder="57.0215" step="0.0001" onchange="updateStaticMod(${m.id},'mass',this.value)"></td>
+    <td><select class="preset-select" onchange="applyStaticPreset(${m.id},this.value)">${buildPresetOptions(STATIC_PRESETS, m.mass)}</select></td>
+    <td><span class="remove" onclick="removeStaticMod(${m.id})">×</span></td>
+  </tr>`).join('');
+}
+
+function updateStaticMod(id, field, val) {
+  const mod = state.staticMods.find(m => m.id === id);
+  if (mod) { mod[field] = val; update(); }
+}
+
+function applyStaticPreset(id, mass) {
+  if (!mass) return;
+  const mod = state.staticMods.find(m => m.id === id);
+  if (mod) { mod.mass = mass; renderStaticMods(); update(); }
+}
+
+function addVarMod(residue='', mass='') {
+  const id = ++state.modCounter;
+  state.varMods.push({ id, residue, mass });
+  renderVarMods();
+  update();
+}
+
+function removeVarMod(id) {
+  state.varMods = state.varMods.filter(m => m.id !== id);
+  renderVarMods();
+  update();
+}
+
+function renderVarMods() {
+  const table = document.getElementById('varModsTable');
+  const header = '<tr><th>Residue</th><th>Mass (Da)</th><th>Preset</th><th></th></tr>';
+  table.innerHTML = header + state.varMods.map(m => `<tr>
+    <td><input type="text" value="${m.residue}" placeholder="M" maxlength="5" style="width:60px" onchange="updateVarMod(${m.id},'residue',this.value)"></td>
+    <td><input type="number" value="${m.mass}" placeholder="15.9949" step="0.0001" onchange="updateVarMod(${m.id},'mass',this.value)"></td>
+    <td><select class="preset-select" onchange="applyVarPreset(${m.id},this.value)">${buildPresetOptions(VAR_PRESETS, m.mass)}</select></td>
+    <td><span class="remove" onclick="removeVarMod(${m.id})">×</span></td>
+  </tr>`).join('');
+}
+
+function updateVarMod(id, field, val) {
+  const mod = state.varMods.find(m => m.id === id);
+  if (mod) { mod[field] = val; update(); }
+}
+
+function applyVarPreset(id, mass) {
+  if (!mass) return;
+  const mod = state.varMods.find(m => m.id === id);
+  if (mod) { mod.mass = mass; renderVarMods(); update(); }
+}
+
+// mzML files
+let mzmlCounter = 0;
+
+function handleMzmlPaste(event) {
+  // Allow the paste to land in the textarea, then parse it
+  setTimeout(() => {
+    const ta = document.getElementById('mzmlPasteArea');
+    const raw = ta.value;
+    ta.value = '';
+    const tokens = raw.split(/[\n\r\s]+/).map(s => s.trim()).filter(Boolean);
+    const existing = new Set(state.mzmlPaths.map(e => e.path));
+    tokens.forEach(p => {
+      if (!existing.has(p)) {
+        state.mzmlPaths.push({ id: ++mzmlCounter, path: p, checked: true });
+        existing.add(p);
+      }
+    });
+    renderMzmlTable();
+    update();
+  }, 0);
+}
+
+function removeMzml(id) {
+  state.mzmlPaths = state.mzmlPaths.filter(e => e.id !== id);
+  renderMzmlTable();
+  update();
+}
+
+function toggleMzml(id, checked) {
+  const entry = state.mzmlPaths.find(e => e.id === id);
+  if (entry) { entry.checked = checked; update(); }
+  // Update select-all state
+  const all = state.mzmlPaths.every(e => e.checked);
+  document.getElementById('mzmlSelectAll').checked = all;
+}
+
+function toggleAllMzml(checked) {
+  state.mzmlPaths.forEach(e => e.checked = checked);
+  renderMzmlTable();
+  update();
+}
+
+function clearAllMzml() {
+  state.mzmlPaths = [];
+  renderMzmlTable();
+  update();
+}
+
+function renderMzmlTable() {
+  const wrap = document.getElementById('mzmlTableWrap');
+  const body = document.getElementById('mzmlTableBody');
+  if (state.mzmlPaths.length === 0) {
+    wrap.style.display = 'none';
+    return;
+  }
+  wrap.style.display = '';
+  const count = state.mzmlPaths.filter(e => e.checked).length;
+  document.getElementById('mzmlCount').textContent =
+    `${count} of ${state.mzmlPaths.length} selected`;
+  document.getElementById('mzmlSelectAll').checked = state.mzmlPaths.every(e => e.checked);
+  body.innerHTML = state.mzmlPaths.map(e => `<tr style="border-top:1px solid var(--border)">
+    <td style="padding:4px 8px;text-align:center;">
+      <input type="checkbox" ${e.checked ? 'checked' : ''} onchange="toggleMzml(${e.id},this.checked)" style="accent-color:var(--accent)">
+    </td>
+    <td style="padding:4px 8px;font-size:0.8rem;font-family:'SF Mono','Fira Code','Consolas',monospace;word-break:break-all;">${e.path}</td>
+    <td style="padding:4px 8px;text-align:center;">
+      <span class="remove" onclick="removeMzml(${e.id})" title="Remove">×</span>
+    </td>
+  </tr>`).join('');
+}
+
+// Build config
+function buildConfig() {
+  const config = {};
+
+  // Database
+  const db = {};
+  db.bucket_size = Number(val('bucket_size'));
+  db.fragment_min_mz = numVal('fragment_min_mz', 150);
+  db.fragment_max_mz = numVal('fragment_max_mz', 1500);
+
+  const enzyme = {};
+  enzyme.missed_cleavages = numVal('missed_cleavages', 1);
+  enzyme.min_len = numVal('min_len', 5);
+  enzyme.max_len = numVal('max_len', 50);
+  const cleave_at = val('cleave_at'); if (cleave_at !== 'KR') enzyme.cleave_at = cleave_at;
+  const restrict = val('restrict'); if (restrict !== 'P') enzyme.restrict = restrict;
+  if (!checked('c_terminal')) enzyme.c_terminal = false;
+  if (checked('semi_enzymatic')) enzyme.semi_enzymatic = true;
+  db.enzyme = enzyme;
+
+  db.peptide_min_mass = numVal('peptide_min_mass', 500);
+  db.peptide_max_mass = numVal('peptide_max_mass', 5000);
+
+  const activeIons = [];
+  document.querySelectorAll('.ion-toggle.active').forEach(btn => activeIons.push(btn.dataset.ion));
+  if (JSON.stringify(activeIons) !== JSON.stringify(['b','y'])) db.ion_kinds = activeIons;
+
+  const minIonIdx = numVal('min_ion_index', 2);
+  if (minIonIdx !== 2) db.min_ion_index = minIonIdx;
+
+  const maxVarMods = numVal('max_variable_mods', 2);
+  if (maxVarMods !== 2) db.max_variable_mods = maxVarMods;
+
+  // Static mods
+  if (state.staticMods.length > 0) {
+    const sm = {};
+    state.staticMods.forEach(m => { if (m.residue && m.mass) sm[m.residue] = Number(m.mass); });
+    if (Object.keys(sm).length > 0) db.static_mods = sm;
+  }
+
+  // Variable mods
+  if (state.varMods.length > 0) {
+    const vm = {};
+    state.varMods.forEach(m => { if (m.residue && m.mass) vm[m.residue] = Number(m.mass); });
+    if (Object.keys(vm).length > 0) db.variable_mods = vm;
+  }
+
+  const decoyTag = val('decoy_tag');
+  if (decoyTag !== 'rev_') db.decoy_tag = decoyTag;
+  if (!checked('generate_decoys')) db.generate_decoys = false;
+
+  const fasta = val('fasta');
+  if (fasta) db.fasta = fasta;
+
+  config.database = db;
+
+  // Tolerances
+  const precTol = {};
+  const precKey = state.precursorTolType;
+  precTol[precKey] = [numVal('precursor_left', -20), numVal('precursor_right', 20)];
+  config.precursor_tol = precTol;
+
+  const fragTol = {};
+  const fragKey = state.fragmentTolType;
+  fragTol[fragKey] = [numVal('fragment_left', -10), numVal('fragment_right', 10)];
+  config.fragment_tol = fragTol;
+
+  const chargeMin = numVal('charge_min', 2);
+  const chargeMax = numVal('charge_max', 4);
+  if (chargeMin !== 2 || chargeMax !== 4) config.precursor_charge_range = [chargeMin, chargeMax];
+
+  const isoL = numVal('iso_left', -1);
+  const isoR = numVal('iso_right', 3);
+  if (isoL !== -1 || isoR !== 3) config.isotope_errors = [isoL, isoR];
+  else config.isotope_errors = [-1, 3];
+
+  if (checked('wide_window')) config.wide_window = true;
+
+  // Spectrum
+  if (checked('deisotope')) config.deisotope = true;
+
+  const minPeaks = numVal('min_peaks', 0);
+  if (minPeaks > 0) config.min_peaks = minPeaks;
+
+  const maxPeaks = numVal('max_peaks');
+  if (maxPeaks !== undefined && maxPeaks > 0) config.max_peaks = maxPeaks;
+
+  const maxFragCharge = numVal('max_fragment_charge', 1);
+  if (maxFragCharge !== 1) config.max_fragment_charge = maxFragCharge;
+
+  const minMatched = numVal('min_matched_peaks', 4);
+  if (minMatched !== 4) config.min_matched_peaks = minMatched;
+
+  const reportPsms = numVal('report_psms', 1);
+  if (reportPsms !== 1) config.report_psms = reportPsms;
+
+  if (checked('chimera')) config.chimera = true;
+  if (!checked('predict_rt')) config.predict_rt = false;
+
+  const scoreType = val('score_type');
+  if (scoreType !== 'SageHyperScore') config.score_type = scoreType;
+
+  // Quant
+  if (state.quantType === 'lfq') {
+    config.quant = {
+      lfq: true,
+      lfq_settings: {
+        peak_scoring: val('lfq_peak_scoring'),
+        integration: val('lfq_integration'),
+        spectral_angle: numVal('lfq_spectral_angle', 0.6),
+        ppm_tolerance: numVal('lfq_ppm_tolerance', 5),
+      }
+    };
+  } else if (state.quantType === 'tmt') {
+    const q = { tmt: val('tmt_type') };
+    const lvl = Number(val('tmt_level'));
+    if (lvl === 3) q.tmt_level = 3;
+    const tmtSettings = {};
+    if (checked('tmt_sn')) tmtSettings.sn = true;
+    if (!checked('tmt_purity')) tmtSettings.purity = false;
+    if (Object.keys(tmtSettings).length > 0) q.tmt_settings = tmtSettings;
+    config.quant = q;
+  }
+
+  // Files
+  const checkedPaths = state.mzmlPaths.filter(e => e.checked).map(e => e.path);
+  if (checkedPaths.length > 0) config.mzml_paths = checkedPaths;
+
+  const outDir = val('output_directory');
+  if (outDir) config.output_directory = outDir;
+
+  return config;
+}
+
+function highlightJson(json) {
+  return json.replace(/("(?:[^"\\]|\\.)*")\s*:/g, '<span class="key">$1</span>:')
+    .replace(/:\s*("(?:[^"\\]|\\.)*")/g, ': <span class="string">$1</span>')
+    .replace(/:\s*(-?\d+\.?\d*(?:[eE][+-]?\d+)?)/g, ': <span class="number">$1</span>')
+    .replace(/:\s*(true|false)/g, ': <span class="bool">$1</span>')
+    .replace(/:\s*(null)/g, ': <span class="null">$1</span>');
+}
+
+function update() {
+  const config = buildConfig();
+  const json = JSON.stringify(config, null, 2);
+  document.getElementById('jsonOutput').innerHTML = highlightJson(json);
+  updateDots(config);
+}
+
+function updateDots(config) {
+  // Simple heuristic: show dots for sections that deviate from defaults
+  document.getElementById('dot-database').classList.toggle('visible',
+    !!config.database?.static_mods || !!config.database?.variable_mods ||
+    config.database?.bucket_size !== 16384 || config.database?.enzyme?.missed_cleavages !== 1 ||
+    config.database?.fasta);
+  document.getElementById('dot-modifications').classList.toggle('visible',
+    !!config.database?.static_mods || !!config.database?.variable_mods);
+  document.getElementById('dot-tolerances').classList.toggle('visible',
+    state.precursorTolType === 'da' || state.fragmentTolType === 'da' ||
+    !!config.wide_window);
+  document.getElementById('dot-spectrum').classList.toggle('visible',
+    !!config.deisotope || !!config.chimera || config.report_psms > 1);
+  document.getElementById('dot-quant').classList.toggle('visible', state.quantType !== 'none');
+  document.getElementById('dot-files').classList.toggle('visible',
+    state.mzmlPaths.some(e => e.checked) || !!config.output_directory);
+}
+
+function copyJson() {
+  const config = buildConfig();
+  const json = JSON.stringify(config, null, 2);
+  navigator.clipboard.writeText(json).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.classList.add('copied');
+    btn.innerHTML = '✓ Copied!';
+    setTimeout(() => { btn.classList.remove('copied'); btn.innerHTML = '📋 Copy'; }, 2000);
+  });
+}
+
+function downloadJson() {
+  const config = buildConfig();
+  const json = JSON.stringify(config, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'config.json';
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// Presets
+function applyPreset(preset) {
+  // Reset
+  document.getElementById('wide_window').checked = false;
+  state.quantType = 'none';
+  document.querySelectorAll('.quant-type-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('.quant-type-btn[data-type="none"]').classList.add('active');
+  document.getElementById('lfqFields').classList.add('hidden');
+  document.getElementById('tmtFields').classList.add('hidden');
+  state.staticMods = [];
+  state.varMods = [];
+  renderStaticMods();
+  renderVarMods();
+
+  if (preset === 'closed') {
+    setPrecursorTol('ppm', -20, 20);
+    setFragmentTol('ppm', -10, 10);
+    document.getElementById('deisotope').checked = false;
+    document.getElementById('min_peaks').value = 0;
+    document.getElementById('max_peaks').value = '';
+    addStaticMod('C', '57.0215');
+  } else if (preset === 'open') {
+    setPrecursorTol('da', -500, 100);
+    setFragmentTol('ppm', -10, 10);
+    document.getElementById('deisotope').checked = true;
+    document.getElementById('min_peaks').value = 15;
+    document.getElementById('max_peaks').value = 150;
+    document.getElementById('iso_left').value = -1;
+    document.getElementById('iso_right').value = 3;
+    addStaticMod('C', '57.0215');
+  } else if (preset === 'dia') {
+    document.getElementById('wide_window').checked = true;
+    setPrecursorTol('ppm', -20, 20);
+    setFragmentTol('ppm', -10, 10);
+    document.getElementById('deisotope').checked = true;
+    document.getElementById('min_peaks').value = 15;
+    document.getElementById('max_peaks').value = 150;
+    document.getElementById('iso_left').value = -1;
+    document.getElementById('iso_right').value = 3;
+    addStaticMod('C', '57.0215');
+  } else if (preset === 'tmt') {
+    setPrecursorTol('ppm', -20, 20);
+    setFragmentTol('ppm', -10, 10);
+    document.getElementById('deisotope').checked = true;
+    document.getElementById('min_peaks').value = 15;
+    document.getElementById('max_peaks').value = 150;
+    setQuantType('tmt', document.querySelector('.quant-type-btn[data-type="tmt"]'));
+    addStaticMod('C', '57.0215');
+    addStaticMod('K', '304.207');
+    addStaticMod('n', '304.207');
+  }
+  update();
+}
+
+function setPrecursorTol(type, left, right) {
+  state.precursorTolType = type;
+  const group = document.querySelectorAll('[data-section="tolerances"] .tol-type-toggle')[0];
+  group.querySelectorAll('.tol-type-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.type === type);
+  });
+  document.getElementById('precursor_left').value = left;
+  document.getElementById('precursor_right').value = right;
+}
+
+function setFragmentTol(type, left, right) {
+  state.fragmentTolType = type;
+  const group = document.querySelectorAll('[data-section="tolerances"] .tol-type-toggle')[1];
+  group.querySelectorAll('.tol-type-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.type === type);
+  });
+  document.getElementById('fragment_left').value = left;
+  document.getElementById('fragment_right').value = right;
+}
+
+// Init
+update();
+</script>
+</body>
+</html>
